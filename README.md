@@ -4,7 +4,7 @@ A climbing journal with a movable calendar, illustrated exercise guides and goal
 
 - **Drills** shows sets, reps and rest. Tap the exercise name for the movement, what to feel and where to focus. Count board sends with the + and − controls.
 - **Free climb** keeps the same warm-up and gives you one wall, a style, a target effort and a stopping point. Drill progress is preserved when you switch.
-- **Rehab** has a separate optional checklist and a next-morning check for each hand. This sample demonstrates logging and cannot assess an injury or determine when to return to climbing.
+- **Rehab** has a separate optional checklist and a next-morning check for each hand. The sample places it on six days each week, including gym and rest days. Rehab has its own progress count and leaves workout totals unchanged. This sample demonstrates logging and cannot assess an injury or determine when to return to climbing.
 
 ## Run locally
 

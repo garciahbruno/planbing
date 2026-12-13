@@ -11,6 +11,7 @@ import {
 type Props = {
   today: string
   slots: Slot[]
+  rehabs: Slot[]
   entries: Entries
   open: (date: string, rehab?: boolean) => void
   month: string
@@ -28,7 +29,7 @@ const monthLabel = (day: string) => fmt(day,{month:'long',year:'numeric'})
 const dateAt = (x:number,y:number) => document.elementFromPoint(x,y)
   ?.closest<HTMLElement>('[data-calendar-date]')?.dataset.calendarDate
 
-export function Calendar({today, slots, entries, open, month, setMonth, save, pending}: Props) {
+export function Calendar({today, slots, rehabs, entries, open, month, setMonth, save, pending}: Props) {
   const [chosen, setChosen] = useState<Slot>()
   const [drag, setDrag] = useState<Drag>()
   const [swap, setSwap] = useState<Swap>()
@@ -40,8 +41,12 @@ export function Calendar({today, slots, entries, open, month, setMonth, save, pe
   const dialog = useRef<HTMLDialogElement>(null)
   const schedule = entries.schedule
   const byDate = new Map(slots.map(s=>[s.date,s]))
+  const rehabByDate = new Map(rehabs.map(r=>[r.date,r]))
   const next = addMonth(month,1)
-  const rows = slots.filter(s=>s.date>=month && s.date<next)
+  const inMonth = (s:Slot)=>s.date>=month && s.date<next
+  const workouts = slots.filter(inMonth)
+  const routines = rehabs.filter(inMonth)
+  const rows = [...workouts,...routines.filter(r=>!byDate.has(r.date))].sort((a,b)=>a.date.localeCompare(b.date))
   const moving = drag?.slot ?? chosen
   const dates: string[] = []
   for(let d=monday(month); d<next || monday(d)!==d; d=move(d,1)) dates.push(d)
@@ -192,18 +197,21 @@ export function Calendar({today, slots, entries, open, month, setMonth, save, pe
         {dates.map(d=>{
           if(!isDay(d)) return <span key={d}/>
           const s=byDate.get(d)
+          const rehab=rehabByDate.get(d)
           const done=s && complete(s,entries[s.id])
-          const note=entries[d]?.note || (s && entries[s.id]?.note) || (s?.rehab && entries[s.rehab.id]?.note)
+          const rehabDone=rehab && complete(rehab,entries[rehab.id])
+          const note=entries[d]?.note || (s && entries[s.id]?.note) || (rehab && entries[rehab.id]?.note)
           const outside=d<month || d>=next
-          const cls=[s ? s.kind==='Gym'?'gym-day':'climb-day':'',outside?'outside':'',
-            moving && s?.id===moving.id?'origin':'',drag?.over===d?'dropover':'',done?'finished':''].filter(Boolean).join(' ')
-          const title=[label(d),s?.title,s?.kind,s?.rehab?.title,done?'completed':'',note?'note':''].filter(Boolean).join(', ')
+          const cls=[s ? s.kind==='Gym'?'gym-day':'climb-day':rehab?'rehab-day':'',outside?'outside':'',
+            moving && s?.id===moving.id?'origin':'',drag?.over===d?'dropover':'',done || (!s && rehabDone)?'finished':''].filter(Boolean).join(' ')
+          const title=[label(d),s?.title,s?.kind,done?'workout completed':'',rehab?.title,rehabDone?'rehab completed':'',note?'note':''].filter(Boolean).join(', ')
           return <button key={d} className={cls} data-calendar-date={d}
             aria-current={today===d?'date':undefined} aria-label={title} title={title}
             onContextMenu={e=>{if(s)e.preventDefault()}} onPointerDown={e=>begin(e,s)} onClick={()=>chooseDate(d)}>
             {Number(d.slice(-2))}
             <span className="marker">
               {done?<Check size={14} strokeWidth={3}/>:s?.kind==='Gym'?<Dumbbell size={14}/>:s?<Mountain size={14}/>:null}
+              {rehab && (rehabDone?<Check size={13} strokeWidth={3}/>:<Hand size={13}/>)}
               {note && <i className="noted"/>}
             </span>
           </button>
@@ -212,6 +220,7 @@ export function Calendar({today, slots, entries, open, month, setMonth, save, pe
       <div className="key">
         <span><Mountain size={15}/>Climb</span>
         <span><Dumbbell size={15}/>Gym</span>
+        <span><Hand size={15}/>Rehab</span>
         <span><Check size={15}/>Done</span>
         <span><i className="noted"/>Note</span>
       </div>
@@ -224,15 +233,26 @@ export function Calendar({today, slots, entries, open, month, setMonth, save, pe
           <button className="text" onClick={()=>save(receipt.before,()=>{
             setReceipt(undefined);setMessage('Move undone.');setMonth(receipt.month)
           })}><RotateCcw size={15}/>Undo</button>
-        </> : <><CalendarClock size={19}/><span>{message || 'Drag a marked day to a new date, or tap Move beside a workout.'}</span></>}
+        </> : <><CalendarClock size={19}/><span>{message || 'Drag a workout to a new date or tap Move. Rehab is scheduled six days a week.'}</span></>}
       </div>
     </div>
     <section className="agenda" {...events}>
-      <div className="heading"><h3>Workouts</h3><span>{rows.length} scheduled</span></div>
+      <div className="heading"><h3>Schedule</h3><span>{workouts.length} workouts · {routines.length} rehab days</span></div>
       <div className="card">
         {!rows.length && <p className="empty">No workouts this month. Choose a day to write a note.</p>}
         {rows.map(s=>{
-          const gym=s.kind==='Gym', done=complete(s,entries[s.id]), rehab=s.rehab
+          const gym=s.kind==='Gym', done=complete(s,entries[s.id]), rehab=rehabByDate.get(s.date)
+          if(s.kind==='Rehab') return <div className="practice rehab-only" key={s.id}>
+            <button className="row" onClick={()=>chosen?place(chosen,s.date):open(s.date,true)}>
+              <span className="square">
+                <small>{fmt(s.date,{weekday:'short'})}</small><b>{Number(s.date.slice(-2))}</b>
+              </span>
+              <span className="what"><b>{s.title}</b>
+                <small>{plannedTime(s.minutes)} · {done?'Done':doneCount(s,entries[s.id])+' of '+count(s)+' exercises'}</small>
+              </span>
+              <Hand className="end" size={18}/>
+            </button>
+          </div>
           return <div className={'practice'+(moving?.id===s.id?' selected':'')} key={s.id}>
             <button className="row" onPointerDown={e=>begin(e,s,true)}
               onClick={()=>chosen?place(chosen,s.date):open(s.date)}>

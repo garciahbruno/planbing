@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Clock3, Check, ChevronRight, Flame, NotebookPen, Settings, X } from 'lucide-react'
-import { changeStart, count, doneCount, fmt, isDay, monday, sessionsWithRehab, streak, summarize, type Slot, type Entries, type Entry, type Schedule } from './model'
+import { changeStart, count, doneCount, fmt, isDay, monday, streak, summarize, type Slot, type Entries, type Entry, type Schedule } from './model'
 
 type DaysProps = {
   today: string
@@ -9,8 +9,8 @@ type DaysProps = {
   open: (date: string, daily?: boolean, rehab?: boolean) => void
 }
 
-export function Journal({ today, slots, entries, open }: DaysProps) {
-  const activities = sessionsWithRehab(slots)
+export function Journal({ today, slots, rehabs, entries, open }: DaysProps & {rehabs:Slot[]}) {
+  const activities = [...slots,...rehabs]
   const recent = Object.entries(entries).flatMap(([id,entry]) => {
     const slot = activities.find(s => s.id === id)
     if (!slot && !isDay(id)) return []

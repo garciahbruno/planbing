@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sample } from '../src/sample.ts'
 import {
-  complete, doneCount, expand, fingerStatus, freeId, ids, isValid, morningCheck, move,
+  complete, doneCount, expand, fingerStatus, freeId, ids, isValid, monday, morningCheck, move, rehabSchedule,
   reschedule, sessionsWithRehab, sessionTimeline, summarize, toggle, updateSends, validSchedule
 } from '../src/model.ts'
 
@@ -81,4 +81,23 @@ test('rehab is independent of workout volume and hands are tracked separately', 
   assert.equal(fingerStatus(sessions, journal, second.date), 'Left hand')
   journal[second.rehab.id].leftA2 = 'Normal'
   assert.equal(fingerStatus(sessions, journal, second.date), 'Normal')
+})
+
+test('six optional routines a week cover gym and rest days while preserving workout goals', () => {
+  const schedule = (config = {}) => rehabSchedule(expand(plan, config), plan.pulleyRehab)
+  const rs = schedule()
+  assert.equal(rs.length, 24)
+  assert.deepEqual(rs.slice(0,6).map(r => r.date), [0,1,2,3,4,6].map(offset => move(plan.start, offset)))
+  const log = Object.fromEntries(rs.map(r => [r.id, { checked: ids(r), minutes: r.minutes }]))
+  assert.equal(summarize(sessions, log).total, 0)
+  assert.equal(summarize(sessions, log).minutes, 0)
+  for (const r of rs) assert.ok(isValid(r.id, log[r.id]))
+  for (const offset of [0, 2, 4, 5, 9, 12, 29]) {
+    const moved = schedule(reschedule({}, sessions, first.id, move(plan.start,offset), true))
+    assert.equal(new Set(moved.map(r => r.date)).size, rs.length)
+    assert.deepEqual(moved.map(r => r.id).sort(), Object.keys(log).sort())
+    for (const week of expand(plan, {})) {
+      assert.equal(moved.filter(r => monday(r.date) === week.first).length, 6)
+    }
+  }
 })

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Calendar } from './Calendar'
 import { Editor, Insights, Journal, SettingsPage } from './pages'
 import { Home, Navigation, Workout, type Tab } from './views'
-import { canShift, chronological, expand, fingerStatus, validSchedule, isDay, monthOf, move, todayKey, toggle, type Entries, type Plan, type RecordData, type StorageMode } from './model'
+import { canShift, chronological, expand, fingerStatus, rehabSchedule, validSchedule, isDay, monthOf, move, todayKey, toggle, type Entries, type Plan, type RecordData, type StorageMode } from './model'
 import { accountStorage, deviceStorage } from './storage'
 
 type Panel = 'workout' | 'note' | 'settings'
@@ -81,14 +81,16 @@ export default function App({ program, mode = 'device' }: { program: Plan; mode?
   const schedule = entries.schedule
   const weeks = expand(program, schedule)
   const slots = chronological(weeks.flatMap(w => w.days))
+  const rehabs = rehabSchedule(weeks, program.pulleyRehab)
   const day = overlay?.date ?? today
   const practice = overlay?.daily ? undefined : slots.find(s => s.date === day)
-  const session = overlay?.rehab ? practice?.rehab : practice
+  const rehab = rehabs.find(r => r.date === day)
+  const session = overlay?.rehab ? rehab : practice
   const key = session?.id ?? day
   // Previewing a different path only updates the journal when something is logged.
   const saved = entries[key] ?? {}
   const entry = session?.objective && overlay?.free!==undefined ? {...saved,free:overlay.free} : saved
-  const common = { today, slots, entries }
+  const common = { today, slots, entries, rehabs }
   const busy = () => saving.current
 
   function show(view?: Overlay) {
@@ -105,12 +107,13 @@ export default function App({ program, mode = 'device' }: { program: Plan; mode?
     window.scrollTo(0, 0)
   }
   const settings = () => show({ panel: 'settings', date: today })
-  const open = (date: string, rehab = false) => {
+  const open = (date: string, preferRehab?: boolean) => {
     if (!isDay(date)) return
     const target = slots.find(s => s.date === date)
-    show({panel:target ? 'workout' : 'note', date, rehab:rehab && !!target?.rehab})
+    const showRehab = (preferRehab ?? !target) && rehabs.some(s => s.date === date)
+    show({panel:target || showRehab ? 'workout' : 'note', date, rehab:showRehab})
   }
-  const close = () => show(overlay?.fromWorkout ? { panel: 'workout', date: day, rehab:overlay.rehab, free:overlay.free } : undefined)
+  const close = () => show(overlay?.fromWorkout ? { panel: 'workout', date: day, rehab:overlay.daily || overlay.rehab, free:overlay.free } : undefined)
 
   async function save(key: string, data: RecordData, after?: () => void) {
     if (!store.current || busy()) return
@@ -133,17 +136,19 @@ export default function App({ program, mode = 'device' }: { program: Plan; mode?
 
   let content
   if (overlay?.panel === 'settings') {
-    const shifted = slots.map(s => ({ ...s, date: move(s.date, 7) }))
+    const activities = [...slots,...rehabs]
+    const shifted = activities.map(s => ({ ...s, date: move(s.date, 7) }))
     content = <SettingsPage config={schedule} close={close} save={config => save('schedule', config, close)}
       pending={pending} device={mode === 'device'} exportData={() => exportJournal(entries)}
-      locked={!canShift(slots, shifted, entries)} limit={Math.min(4, Math.max(1, ...weeks.map(w => w.days.length)))} />
+      locked={!canShift(activities, shifted, entries)} limit={Math.min(4, Math.max(1, ...weeks.map(w => w.days.length)))} />
   } else if (overlay?.panel === 'note') {
     content = <Editor key={day} date={day} entry={entry} session={session} close={close}
       pending={pending} save={data => save(key, data, close)} />
   } else if (overlay?.panel === 'workout' && session) {
     content = <Workout key={key} session={session} guides={program.guides} cycle={program.cycles[session.cycle - 1]}
-      fingers={fingerStatus(slots,entries,day)}
-      switchSession={practice?.rehab ? view => show({panel:'workout',date:day,rehab:view==='rehab',free:view==='free'}) : undefined}
+      fingers={fingerStatus(rehabs,entries,day)} gym={practice?.kind==='Gym'}
+      switchSession={practice && rehab ? view => show({panel:'workout',date:day,rehab:view==='rehab',free:view==='free'}) : undefined}
+      dailyNote={!practice ? ()=>show({panel:'note',date:day,daily:true,fromWorkout:true}) : undefined}
       entry={entry} update={data => save(key,data)} everyCheck={id => save(key, toggle(session, entry, id))}
       back={close} note={() => show({ panel: 'note', date: day, fromWorkout: true, rehab:overlay.rehab, free:entry.free })} pending={pending} />
   } else if (page === 'Calendar') {

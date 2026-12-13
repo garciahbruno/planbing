@@ -1297,7 +1297,30 @@ select {
   .rehab-row {flex-basis:calc(100% - 18px);margin-left:10px;}
 }
 .session-switch button {gap:5px;}
-.session-switch button:nth-child(2) {flex:1.3;}
+.session-switch button:nth-child(2):not(:last-child) {flex:1.3;}
+.weekly-rehab {
+  display:inline-flex;
+  gap:5px;
+  align-items:center;
+  color:var(--accent);
+  font-size:.85rem;
+  font-weight:600;
+}
+.practice.rehab-only .row {cursor:pointer; padding-right:20px;}
+.practice.rehab-only .square {background:#f6f5f5; color:var(--ink);}
+.practice.rehab-only .end {color:var(--accent);}
+.calendar .grid .rehab-day {box-shadow:inset 0 0 0 1px var(--line);}
+.calendar .key {gap:6px clamp(5px,1.7vw,14px);}
+.calendar .key span {gap:3px;}
+.calendar .grid .marker {gap:2px;}
+.daily-note {width:100%;padding:14px 0;}
+@media(max-width:380px) {
+  .calendar .key {font-size:.72rem;}
+  .calendar .key svg {width:13px;}
+  .calendar .grid .marker svg {width:11px;}
+  .calendar .grid .marker .noted {height:4px;width:4px;}
+  .calendar .agenda .heading>span {font-size:.78rem;}
+}
 .session-switch+ .work-title {margin-bottom:7px;}
 .goal-card {
   margin:15px 0 0;

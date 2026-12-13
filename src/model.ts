@@ -49,6 +49,7 @@ export const addMonth=(s:string,n:number)=>{ const d=dateOf(monthOf(s)); d.setMo
 // The week and the default weekday identify a practice even when its date changes.
 // Date keys remain available for independent notes on rest days.
 export const isPractice = (id:string) => /^w(?:[1-9]|1[0-9]|2[0-4])\.[0-6]$/.test(id)
+// IDs retain the original weekday even when a practice changes dates.
 export const isRehab = (id:string) => /^w(?:[1-9]|1[0-9]|2[0-4])\.[0-6]\.rehab$/.test(id)
 export const sessionsWithRehab = (slots:Slot[]) => slots.flatMap(s => s.rehab ? [s,s.rehab] : [s])
 export const morningCheck = (slots:Slot[], today:string) => slots.find(s=>s.date===move(today,-1))?.rehab
@@ -56,8 +57,8 @@ export const morningCheck = (slots:Slot[], today:string) => slots.find(s=>s.date
 // A normal reading for one hand must not hide symptoms in the other.
 export function fingerStatus(slots:Slot[], entries:Entries, through:string) {
   const recent = chronological(slots).reverse()
-    .filter(s=>s.rehab && s.date<=through)
-    .map(s=>entries[s.rehab!.id])
+    .filter(s=>(s.kind==='Rehab' || s.rehab) && s.date<=through)
+    .map(s=>entries[s.rehab?.id ?? s.id])
   const left = recent.find(e=>e?.leftA2)?.leftA2
   const right = recent.find(e=>e?.rightA2)?.rightA2
   const sore = (state?:FingerState) => state==='Sensitive' || state==='Sore'
@@ -80,8 +81,7 @@ export function expand(plan:Plan, config:Schedule) {
       // workout stays gym-only even when dragged onto a climbing day.
       const groups = s.kind === 'Gym' ? s.groups : [plan.climbingWarmup,...s.groups]
       const position = {original, date, week, cycle, focus:title, gate, offset:s.offset}
-      // Rehab travels with the practice but has a separate record and never
-      // occupies another calendar date or counts toward the workout streak.
+      // Preserve the original three climbing-linked journal IDs.
       const rehab = s.kind === 'Gym' ? undefined : {
         ...position, id:id+'.rehab', kind:'Rehab', title:'Pulley rehab',
         minutes:plan.pulleyRehab.minutes, groups:[plan.pulleyRehab], effort:0
@@ -90,6 +90,51 @@ export function expand(plan:Plan, config:Schedule) {
     })
     return {first, title, gate, cycle, week, days:sessions}
   })
+}
+
+// Keep rehab separate from workout totals and the list of draggable practices.
+// A moved climb takes its own rehab with it. A displaced standalone routine
+// fills the vacated date instead of producing two checklists on the same day.
+export function rehabSchedule(weeks: ReturnType<typeof expand>, routine: Plan['pulleyRehab']) {
+  const records = weeks.flatMap(w => w.days.flatMap(s => s.rehab ? [s.rehab] : []))
+  const climbs = new Set(records.map(r => r.date))
+  const available = new Set<string>()
+  for (const w of weeks) {
+    const dates = Array.from({length:7}, (_,i) => move(w.first,i))
+    // Saturday is normally off. When climbing there, leave a vacated
+    // climbing day free instead. Even a full week has just six routines.
+    const off = [5,1,3,6,2,0,4].find(i => !climbs.has(dates[i])) ?? 5
+    dates.forEach((date,i) => { if (i !== off) available.add(date) })
+    for (const offset of [0,2,4]) {
+      const date = dates[offset]
+      records.push({
+        id:'w'+w.week+'.'+offset+'.rehab', original:date, date, offset, week:w.week,
+        cycle:w.cycle, focus:w.title, gate:w.gate, kind:'Rehab', title:'Pulley rehab',
+        minutes:routine.minutes, groups:[routine], effort:0
+      })
+    }
+  }
+  // Reserve climbing-linked entries first. If a practice moves outside the
+  // plan, its rehab remains in the plan instead of leaving a five-day week.
+  const assigned:Slot[] = []
+  const displaced:Slot[] = []
+  for (const r of records) {
+    if (available.delete(r.date)) assigned.push(r)
+    else displaced.push(r)
+  }
+  const remaining:Slot[] = []
+  for (const r of displaced) {
+    const date = available.has(r.original) ? r.original
+      : [...available].find(d=>monday(d)===monday(r.original))
+    if (date) {
+      available.delete(date)
+      assigned.push({...r,date})
+    } else remaining.push(r)
+  }
+  // Cross-week exchanges pair the remaining dates and records in order.
+  const gaps = [...available]
+  remaining.forEach((r,i)=>assigned.push({...r,date:gaps[i]}))
+  return chronological(assigned)
 }
 
 export function plannedTime(minutes:number) {

@@ -13,15 +13,19 @@ export function Navigation({ page, go }: { page: Tab; go: (tab: Tab) => void }) 
 }
 
 type Props = {
-  today: string; slots: Slot[]; entries: Entries; open: (date: string, rehab?: boolean) => void
+  today: string; slots: Slot[]; rehabs: Slot[]; entries: Entries; open: (date: string, rehab?: boolean) => void
 }
-export function Home({ today, slots, entries, open, settings, calendar, goal = 1 }: Props & { settings: () => void; calendar: () => void; goal?: number }) {
+export function Home({ today, slots, rehabs, entries, open, settings, calendar, goal = 1 }: Props & { settings: () => void; calendar: () => void; goal?: number }) {
   const start = monday(today)
   const week = slots.filter(x => x.date >= start && x.date < move(start, 7))
-  const preview = slots.length > 0 && today < slots[0].date
+  const preview = slots.length > 0 && today < slots[0].date && (!rehabs.length || today < rehabs[0].date)
   const session = preview ? slots[0] : slots.find(x => x.date === today)
-  const rehab = session?.rehab
-  const previous = morningCheck(slots,today)
+  const rehab = preview ? rehabs[0] : rehabs.find(r => r.date === today)
+  const weekStart = preview ? monday(rehab?.date ?? slots[0].date) : start
+  const rehabWeek = rehabs.filter(r => monday(r.date) === weekStart)
+  const rehabDone = rehabWeek.filter(r => complete(r, entries[r.id])).length
+  const check = morningCheck(slots,today)
+  const previous = check && rehabs.find(r=>r.date===check.date && r.id===check.id)
   const upcoming = slots.filter(x => x.date > today && x.date !== session?.date)
   const scheduled = preview ? slots.filter(s => monday(s.date) === monday(slots[0].date)).length : week.length
   const checked = session ? doneCount(session, entries[session.id]) : 0
@@ -32,20 +36,26 @@ export function Home({ today, slots, entries, open, settings, calendar, goal = 1
     <header><div className="brand"><img width="30" height="30" alt="" src="/favicon.svg" />Planbing</div><button className="round" aria-label="Settings" onClick={settings}><Settings size={20} /></button></header>
     <div className="heading"><h1>Today</h1><button className="date" onClick={calendar}>{fmt(today, { weekday: 'short', month: 'short', day: 'numeric' })}</button></div>
     <div className="strip">{Array.from({ length: 7 }, (_, i) => {
-      const day = move(start, i), s = week.find(x => x.date === day), done = s && complete(s, entries[s.id])
-      return <button key={day} aria-label={fmt(day) + (done ? ', completed' : s ? ', ' + s.title : '')} aria-current={today === day ? 'date' : undefined} onClick={() => open(day)}><span>{fmt(day, { weekday: 'short' })}</span><b>{Number(day.slice(-2))}</b>{done ? <Check size={13} strokeWidth={3.4} /> : <i className={s ? 'dot' : ''} />}</button>
+      const day = move(start, i), s = week.find(x => x.date === day), r = rehabs.find(x => x.date === day)
+      const item = s ?? r, done = item && complete(item,entries[item.id])
+      return <button key={day} aria-label={[fmt(day),s?.title,r?.title,done?'completed':''].filter(Boolean).join(', ')} aria-current={today === day ? 'date' : undefined} onClick={() => open(day)}><span>{fmt(day, { weekday: 'short' })}</span><b>{Number(day.slice(-2))}</b>{done ? <Check size={13} strokeWidth={3.4} /> : !s && r ? <Hand size={13}/> : <i className={s ? 'dot' : ''} />}</button>
     })}</div>
     <div className="dashboard">
       <div className="day-plan">
-      <section className="workout-tile">
+      {!session && rehab ? <section className="workout-tile">
+        <div className="eyebrow"><Hand size={17}/>Recovery day</div>
+        <h2>{rehab.title}</h2>
+        <div className="meta"><Clock3/>{plannedTime(rehab.minutes)}<span>·</span>Finger mobility<span>·</span>{doneCount(rehab,entries[rehab.id])} of {count(rehab)}</div>
+        <button onClick={()=>open(today,true)}>{complete(rehab,entries[rehab.id]) ? 'Review rehab' : doneCount(rehab,entries[rehab.id]) ? 'Continue rehab' : 'Start rehab'}</button>
+      </section> : <section className="workout-tile">
         <div className="eyebrow">{session?.kind === 'Gym' ? <Dumbbell size={17} /> : <Mountain size={17} />}{preview && session ? 'First workout · ' + fmt(session.date, { weekday: 'short', month: 'short', day: 'numeric' }) : session ? 'Week ' + session.week + ' · ' + session.kind : 'Recovery'}</div>
         <h2>{session?.title || 'Rest day'}</h2>
         <div className="meta">{session ? <><Clock3 />{plannedTime(session.minutes)}<span>·</span>{session.objective ? session.objective.style : session.kind}<span>·</span>{session.objective ? session.objective.overall + '/10 overall' : 'Target ' + session.effort + '/10'}</> : 'A little room to reset.'}</div>
         <button onClick={() => open(session?.date ?? today)}>{preview ? 'Preview workout' : !session ? 'Write a note' : done ? 'Review workout' : checked ? 'Continue workout' : 'Start workout'}</button>
-      </section>
-      {rehab && <button className="card row rehab-tile" onClick={()=>open(rehab.date,true)}>
+      </section>}
+      {session && rehab && <button className="card row rehab-tile" onClick={()=>open(rehab.date,true)}>
         <span className="square"><Hand size={20}/></span>
-        <span><b>{rehab.title}</b><small>{plannedTime(rehab.minutes)} · {complete(rehab,entries[rehab.id]) ? 'Complete' : doneCount(rehab,entries[rehab.id]) + ' of ' + count(rehab) + ' exercises'}</small></span>
+        <span><b>{rehab.title}</b><small>{preview && fmt(rehab.date)+' · '}{plannedTime(rehab.minutes)} · {complete(rehab,entries[rehab.id]) ? 'Complete' : doneCount(rehab,entries[rehab.id]) + ' of ' + count(rehab) + ' exercises'}</small></span>
         <ChevronRight className="end" size={18}/>
       </button>}
       {previous && <button className="card row rehab-tile" onClick={()=>open(previous.date,true)}>
@@ -54,7 +64,9 @@ export function Home({ today, slots, entries, open, settings, calendar, goal = 1
         <ChevronRight className="end" size={18}/>
       </button>}
       </div>
-      <section className="stats"><h3>{preview ? 'First week' : 'This week'}</h3><div className="tiles">
+      <section className="stats"><div className="heading"><h3>{preview ? 'First week' : 'This week'}</h3>
+        {rehabWeek.length>0 && <span className="weekly-rehab"><Hand size={15}/>Rehab {rehabDone}/{rehabWeek.length} days</span>}
+      </div><div className="tiles">
         <div><CircleCheck /><strong>{thisWeek}{scheduled > 0 && <small> / {scheduled}</small>}</strong>Sessions</div>
         <div><Clock3 /><strong>{minutes}</strong>Minutes</div>
         <div><Flame /><strong>{n}</strong>Week streak</div>
@@ -145,17 +157,19 @@ type WorkoutProps = RecordProps & {
   back: () => void
   note: () => void
   fingers: string
+  gym?: boolean
+  dailyNote?: () => void
   switchSession?: (view:'drills'|'free'|'rehab') => void
 }
-export function Workout({ session:s, cycle, guides, entry, everyCheck, back, note, pending, switchSession, update, fingers }: WorkoutProps) {
+export function Workout({ session:s, cycle, guides, entry, everyCheck, back, note, pending, switchSession, update, fingers, gym, dailyNote }: WorkoutProps) {
   const checked = doneCount(s, entry), total = count(s,entry)
   const free = !!(entry.free && s.objective)
   const rehab = s.kind === 'Rehab'
   return <>
     <header><button className="round" aria-label="Back" onClick={back}><ChevronLeft /></button><b>{fmt(s.date, { weekday: 'long', month: 'short', day: 'numeric' })}</b><button className="round" onClick={note} aria-label="Open session notes"><NotebookPen size={20} /></button></header>
     {switchSession && <div className="session-switch" role="group" aria-label="Session options">
-      <button disabled={pending} aria-pressed={!rehab && !free} onClick={()=>switchSession('drills')}><ListChecks size={16}/>Drills</button>
-      <button disabled={pending} aria-pressed={free} onClick={()=>switchSession('free')}><Mountain size={16}/>Free climb</button>
+      <button disabled={pending} aria-pressed={!rehab && !free} onClick={()=>switchSession('drills')}>{gym ? <><Dumbbell size={16}/>Gym</> : <><ListChecks size={16}/>Drills</>}</button>
+      {!gym && <button disabled={pending} aria-pressed={free} onClick={()=>switchSession('free')}><Mountain size={16}/>Free climb</button>}
       <button disabled={pending} aria-pressed={rehab} aria-label="Pulley rehab" onClick={()=>switchSession('rehab')}><Hand size={16}/>Rehab</button>
     </div>}
     <h1 className="work-title">{s.title}</h1>
@@ -166,7 +180,7 @@ export function Workout({ session:s, cycle, guides, entry, everyCheck, back, not
     {rehab ? <div className="rehab-notice">
       <p><b>Finger mobility</b> Use gentle, pain-free motion only. Skip if sore or swollen. Stop if symptoms increase.</p>
       <details><summary>About this routine</summary>
-        <p>Check with a hand therapist before adding resistance or returning to hard finger loading. A morning check cannot establish that a pulley has healed.</p>
+        <p>Six optional sessions per week. A missed day needs no make-up sets. Check with a hand therapist before adding resistance or returning to hard finger loading. A morning check cannot establish that a pulley has healed.</p>
         <a href="https://assh.my.site.com/handcare/condition/rock-climbing-injuries" target="_blank" rel="noopener noreferrer">A2 pulley injuries</a>
         <a href="https://theclimbingdoctor.com/portfolio-items/pulley-sprain-rehabilitation-program/" target="_blank" rel="noopener noreferrer">Tendon glides</a>
         <a href="https://sites.google.com/myport.ac.uk/a2pulleyinjury/evidence-based-rehab/rehabilitation-guide" target="_blank" rel="noopener noreferrer">Active finger mobility</a>
@@ -185,5 +199,6 @@ export function Workout({ session:s, cycle, guides, entry, everyCheck, back, not
       changeSends={delta=>update(updateSends(s,entry,delta))} />
     {rehab && <RehabFeedback date={s.date} entry={entry} update={update} pending={pending}/>}
     <button className="primary" onClick={note}><NotebookPen size={18} />{rehab ? 'Rehab notes' : 'Session notes'}</button>
+    {dailyNote && <button className="text daily-note" onClick={dailyNote}>Daily note</button>}
   </>
 }
