@@ -1,13 +1,14 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Calendar, Editor, Insights, Journal, SettingsPage } from './pages'
+import { Calendar } from './Calendar'
+import { Editor, Insights, Journal, SettingsPage } from './pages'
 import { Home, Navigation, Workout, type Tab } from './views'
-import { canShift, expand, isDay, monthOf, move, todayKey, toggle, type Entries, type Plan, type RecordData, type StorageMode } from './model'
+import { canShift, chronological, expand, fingerStatus, validSchedule, isDay, monthOf, move, todayKey, toggle, type Entries, type Plan, type RecordData, type StorageMode } from './model'
 import { accountStorage, deviceStorage } from './storage'
 
 type Panel = 'workout' | 'note' | 'settings'
-type Overlay = { panel: Panel, date: string, fromWorkout?: boolean }
+type Overlay = { panel: Panel, date: string, fromWorkout?: boolean, daily?: boolean, rehab?: boolean, free?: boolean }
 
 function exportJournal(entries: Entries) {
   const file = new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' })
@@ -43,8 +44,9 @@ export default function App({ program, mode = 'device' }: { program: Plan; mode?
         if (!alive) return
         if (!loaded.schedule?.start) {
           loaded.schedule = { ...loaded.schedule, start: program.start }
-          await data.save('schedule', loaded.schedule)
+          if (mode === 'device') await data.save('schedule', loaded.schedule)
         }
+        if (!validSchedule(program, loaded.schedule)) throw new Error('Check your schedule. Two workouts cannot share a day.')
         if (alive) {
           store.current = data
           setEntries(loaded)
@@ -63,7 +65,7 @@ export default function App({ program, mode = 'device' }: { program: Plan; mode?
       window.clearInterval(timer)
       window.removeEventListener('focus', updateDay)
     }
-  }, [mode, program.start])
+  }, [mode, program])
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -78,10 +80,14 @@ export default function App({ program, mode = 'device' }: { program: Plan; mode?
 
   const schedule = entries.schedule
   const weeks = expand(program, schedule)
-  const slots = weeks.flatMap(w => w.days)
+  const slots = chronological(weeks.flatMap(w => w.days))
   const day = overlay?.date ?? today
-  const session = slots.find(s => s.date === day)
-  const entry = entries[day] ?? {}
+  const practice = overlay?.daily ? undefined : slots.find(s => s.date === day)
+  const session = overlay?.rehab ? practice?.rehab : practice
+  const key = session?.id ?? day
+  // Previewing a different path only updates the journal when something is logged.
+  const saved = entries[key] ?? {}
+  const entry = session?.objective && overlay?.free!==undefined ? {...saved,free:overlay.free} : saved
   const common = { today, slots, entries }
   const busy = () => saving.current
 
@@ -99,12 +105,12 @@ export default function App({ program, mode = 'device' }: { program: Plan; mode?
     window.scrollTo(0, 0)
   }
   const settings = () => show({ panel: 'settings', date: today })
-  const open = (date: string) => {
+  const open = (date: string, rehab = false) => {
     if (!isDay(date)) return
-    const panel = slots.some(s => s.date === date) ? 'workout' : 'note'
-    show({ panel, date })
+    const target = slots.find(s => s.date === date)
+    show({panel:target ? 'workout' : 'note', date, rehab:rehab && !!target?.rehab})
   }
-  const close = () => show(overlay?.fromWorkout ? { panel: 'workout', date: day } : undefined)
+  const close = () => show(overlay?.fromWorkout ? { panel: 'workout', date: day, rehab:overlay.rehab, free:overlay.free } : undefined)
 
   async function save(key: string, data: RecordData, after?: () => void) {
     if (!store.current || busy()) return
@@ -112,6 +118,7 @@ export default function App({ program, mode = 'device' }: { program: Plan; mode?
     saving.current = true
     setPending(true)
     try {
+      if (key === 'schedule' && !validSchedule(program, data)) throw new Error('Check your workout dates and try again.')
       await store.current.save(key, data)
       setEntries(prev => ({ ...prev, [key]: data }))
       saving.current = false
@@ -132,14 +139,18 @@ export default function App({ program, mode = 'device' }: { program: Plan; mode?
       locked={!canShift(slots, shifted, entries)} limit={Math.min(4, Math.max(1, ...weeks.map(w => w.days.length)))} />
   } else if (overlay?.panel === 'note') {
     content = <Editor key={day} date={day} entry={entry} session={session} close={close}
-      pending={pending} save={data => save(day, data, close)} />
+      pending={pending} save={data => save(key, data, close)} />
   } else if (overlay?.panel === 'workout' && session) {
-    content = <Workout session={session} entry={entry} everyCheck={id => save(day, toggle(session, entry, id))}
-      back={close} note={() => show({ panel: 'note', date: day, fromWorkout: true })} pending={pending} />
+    content = <Workout key={key} session={session} guides={program.guides} cycle={program.cycles[session.cycle - 1]}
+      fingers={fingerStatus(slots,entries,day)}
+      switchSession={practice?.rehab ? view => show({panel:'workout',date:day,rehab:view==='rehab',free:view==='free'}) : undefined}
+      entry={entry} update={data => save(key,data)} everyCheck={id => save(key, toggle(session, entry, id))}
+      back={close} note={() => show({ panel: 'note', date: day, fromWorkout: true, rehab:overlay.rehab, free:entry.free })} pending={pending} />
   } else if (page === 'Calendar') {
-    content = <Calendar {...common} open={open} month={month} setMonth={setMonth} />
+    content = <Calendar {...common} open={open} month={month} setMonth={setMonth}
+      pending={pending} save={(config,after) => save('schedule',config,after)} />
   } else if (page === 'Journal') {
-    content = <Journal {...common} open={date => show({ panel: 'note', date })} />
+    content = <Journal {...common} open={(date,daily,rehab) => show({ panel: 'note', date, daily, rehab })} />
   } else if (page === 'Insights') {
     content = <Insights {...common} settings={settings} />
   } else {

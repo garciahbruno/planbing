@@ -52,12 +52,12 @@ test('bad or unrelated stored data is not silently overwritten', async () => {
 
 test('only completed sessions contribute to the streak, and a partial week has time left', () => {
   const entries = {}
-  for (const s of [slots[0], slots[1], slots[3], slots[4]]) {
-    entries[s.date] = {checked:ids(s), minutes:10, note:'Done'}
+  for (const s of [slots[0], slots[1], slots[4], slots[5]]) {
+    entries[s.id] = {checked:ids(s), minutes:10, note:'Done'}
   }
-  assert.deepEqual(streak(slots, entries, slots[3].date, 2), {n:1,thisWeek:1})
-  assert.deepEqual(streak(slots, entries, slots[4].date, 2), {n:2,thisWeek:2})
-  assert.deepEqual(streak(slots, entries, slots[9].date, 2), {n:0,thisWeek:0})
+  assert.deepEqual(streak(slots, entries, slots[4].date, 2), {n:1,thisWeek:1})
+  assert.deepEqual(streak(slots, entries, slots[5].date, 2), {n:2,thisWeek:2})
+  assert.deepEqual(streak(slots, entries, slots[12].date, 2), {n:0,thisWeek:0})
   const summary = summarize(slots, entries)
   assert.equal(summary.total, 4)
   assert.equal(summary.minutes, 40)

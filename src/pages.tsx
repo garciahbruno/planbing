@@ -1,70 +1,23 @@
 import { useState } from 'react'
-import { Clock3, Check, ChevronLeft, ChevronRight, Flame, NotebookPen, Settings, X } from 'lucide-react'
-import { addMonth, complete, count, doneCount, fmt, isDay, monday, monthOf, move, streak, summarize, type Slot, type Entries, type Entry, type Schedule } from './model'
+import { Clock3, Check, ChevronRight, Flame, NotebookPen, Settings, X } from 'lucide-react'
+import { changeStart, count, doneCount, fmt, isDay, monday, sessionsWithRehab, streak, summarize, type Slot, type Entries, type Entry, type Schedule } from './model'
 
 type DaysProps = {
   today: string
   slots: Slot[]
   entries: Entries
-  open: (date: string) => void
-}
-
-export function Calendar({ today, slots, entries, open, month, setMonth }: DaysProps & {
-  month: string
-  setMonth: (month: string) => void
-}) {
-  const first = monday(month)
-  const next = addMonth(month, 1)
-  const rows = slots.filter(s => s.date >= month && s.date < next)
-  const dates = []
-  for (let d = first; d < next || monday(d) !== d; d = move(d, 1)) dates.push(d)
-  return <>
-    <div className="heading">
-      <h1>Calendar</h1>
-      <button className="text" onClick={() => setMonth(monthOf(today))}>This month</button>
-    </div>
-    <div className="month card">
-      <div className="heading">
-        <h3>{fmt(month, { month: 'long', year: 'numeric' })}</h3>
-        <div className="switch">
-          <button aria-label="Previous month" disabled={month <= '2000-01-01'} onClick={() => setMonth(addMonth(month, -1))}><ChevronLeft /></button>
-          <button aria-label="Next month" disabled={next >= '2100-01-01'} onClick={() => setMonth(next)}><ChevronRight /></button>
-        </div>
-      </div>
-      <div className="grid">
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <span key={d}>{d}</span>)}
-        {dates.map(d => {
-          if (d < month || d >= next) return <span key={d} />
-          const slot = rows.find(s => s.date === d)
-          const done = slot && complete(slot, entries[d])
-          const label = [fmt(d), slot?.title, done ? 'completed' : '', entries[d]?.note ? 'note' : ''].filter(Boolean).join(', ')
-          return <button key={d} onClick={() => open(d)} aria-current={today === d ? 'date' : undefined} aria-label={label}>
-            {Number(d.slice(-2))}
-            {done ? <Check size={13} strokeWidth={3.4} /> : <i className={slot ? 'dot' : entries[d]?.note ? 'noted' : ''} />}
-          </button>
-        })}
-      </div>
-      <div className="key"><span><i className="dot" />Planned</span><span><Check size={15} />Done</span><span><i className="noted" />Note</span></div>
-    </div>
-    <section>
-      <h3>Workouts</h3>
-      <div className="card">
-        {rows.length === 0 && <p className="empty">No workouts this month. Choose a day to write a note.</p>}
-        {rows.map(s => <button key={s.date} onClick={() => open(s.date)} className="row">
-          <span className="square">{Number(s.date.slice(-2))}</span>
-          <span><b>{s.title}</b><small>{fmt(s.date, { weekday: 'long' })} · {s.minutes} min</small></span>
-          {complete(s, entries[s.date]) ? <Check className="end done" /> : <ChevronRight className="end" size={18} />}
-        </button>)}
-      </div>
-    </section>
-  </>
+  open: (date: string, daily?: boolean, rehab?: boolean) => void
 }
 
 export function Journal({ today, slots, entries, open }: DaysProps) {
-  const recent = Object.keys(entries).filter(d => isDay(d) && (
-    entries[d].note?.trim() || entries[d].checked?.length || entries[d].minutes !== undefined ||
-    entries[d].effort !== undefined || entries[d].status
-  )).sort().reverse()
+  const activities = sessionsWithRehab(slots)
+  const recent = Object.entries(entries).flatMap(([id,entry]) => {
+    const slot = activities.find(s => s.id === id)
+    if (!slot && !isDay(id)) return []
+    if (!(entry.note?.trim() || entry.checked?.length || entry.minutes !== undefined ||
+          entry.effort !== undefined || entry.overall !== undefined || entry.status || entry.after || entry.during || entry.sends || entry.leftA2 || entry.rightA2)) return []
+    return [{id,entry,slot,date:slot?.date ?? id}]
+  }).sort((a,b) => b.date.localeCompare(a.date))
   return <>
     <div className="heading">
       <h1>Journal</h1>
@@ -75,14 +28,20 @@ export function Journal({ today, slots, entries, open }: DaysProps) {
       <p>What felt easy today? What would you like to try next time?</p>
       <button className="primary" onClick={() => open(today)}>Write a note</button>
     </div>}
-    {recent.map(d => {
-      const entry = entries[d], slot = slots.find(s => s.date === d)
+    {recent.map(({id,entry,slot,date:d}) => {
       const summary = [
-        slot ? doneCount(slot, entry) + ' of ' + count(slot) + ' exercises' : '',
+        entry.free ? 'Free climb' : '',
+        entry.overall!==undefined ? 'Overall ' + entry.overall + '/10' : '',
+        slot ? doneCount(slot, entry) + ' of ' + count(slot,entry) + ' exercises' : '',
+        entry.sends ? entry.sends + (entry.sends===1 ? ' V4 send' : ' V4 sends') : '',
+        entry.during === 'Pain' ? 'Pain during rehab' : entry.during === 'Clear' ? 'Pain-free' : '',
+        entry.after ? entry.after + ' next morning' : '',
+        entry.leftA2 ? 'Left A2 ' + entry.leftA2.toLowerCase() : '',
+        entry.rightA2 ? 'Right A2 ' + entry.rightA2.toLowerCase() : '',
         entry.minutes !== undefined ? entry.minutes + ' min' : '',
-        entry.effort !== undefined ? 'Effort ' + entry.effort + '/10' : ''
+        entry.effort !== undefined ? 'Hardest ' + entry.effort + '/10' : ''
       ].filter(Boolean).join(' · ')
-      return <button className="card journal" key={d} onClick={() => open(d)}>
+      return <button className="card journal" key={id} onClick={() => open(d, !slot, slot?.kind==='Rehab')}>
         <span className="heading"><small>{fmt(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</small><ChevronRight size={18} /></span>
         <b>{slot?.title || 'Daily note'}</b>
         {summary && <small>{summary}</small>}
@@ -100,7 +59,7 @@ export function Insights({ today, slots, entries, settings }: Omit<DaysProps, 'o
     <div className="heading">
       <h1>Insights</h1><button className="round" aria-label="Settings" onClick={settings}><Settings size={20} /></button>
     </div>
-    <section className="hero streak">
+    <section className="workout-tile streak">
       <div className="eyebrow"><Flame size={17} />Weekly streak</div>
       <h2>{n} {n === 1 ? 'week' : 'weeks'}</h2>
       <div className="meta">{thisWeek >= goal ? 'Weekly goal reached' : goal === 1 ? 'Complete one session this week' : thisWeek + ' of ' + goal + ' sessions this week'}</div>
@@ -137,9 +96,12 @@ export function Editor({ date, session, entry, save, close, pending }: EditorPro
   const [note, setNote] = useState(entry.note ?? '')
   const [minutes, setMinutes] = useState(entry.minutes?.toString() ?? '')
   const [effort, setEffort] = useState(entry.effort?.toString() ?? '')
+  const [overall,setOverall] = useState(entry.overall?.toString() ?? '')
   return <form className="editor" onSubmit={event => {
     event.preventDefault()
     const updated = { ...entry }
+    if (overall) updated.overall = Number(overall)
+    else delete updated.overall
     if (note.trim()) updated.note = note.trim()
     else delete updated.note
     if (minutes) updated.minutes = Number(minutes)
@@ -155,7 +117,8 @@ export function Editor({ date, session, entry, save, close, pending }: EditorPro
     <label>Notes<textarea value={note} maxLength={5000} rows={6} onChange={e => setNote(e.target.value)} placeholder="What stood out today?" /></label>
     {session && <div className="fields">
       <label>Minutes<input type="number" inputMode="numeric" min="0" max="1440" placeholder={String(session.minutes)} value={minutes} onChange={e => setMinutes(e.target.value)} /></label>
-      <label>Effort out of 10<input type="number" inputMode="numeric" min="0" max="10" placeholder="0–10" value={effort} onChange={e => setEffort(e.target.value)} /></label>
+      {session.objective && <label>Overall effort / 10<input type="number" inputMode="numeric" min="0" max="10" placeholder={'Plan ' + session.objective.overall + '/10'} value={overall} onChange={e => setOverall(e.target.value)} /></label>}
+      {session.kind!=='Rehab' && !entry.free && <label>Hardest effort / 10<input type="number" inputMode="numeric" min="0" max="10" placeholder={'Target ' + session.effort + '/10'} value={effort} onChange={e => setEffort(e.target.value)} /></label>}
     </div>}
     <button className="primary" disabled={pending}>{pending ? 'Saving…' : 'Save entry'}</button>
   </form>
@@ -169,7 +132,7 @@ export function SettingsPage({ config, close, save, pending, device, exportData,
   const [goal, setGoal] = useState(config.goal || 1)
   return <form className="editor" onSubmit={e => {
     e.preventDefault()
-    save({ ...config, start: monday(start), goal })
+    save({ ...changeStart(config,monday(start)), goal })
   }}>
     <header><button type="button" className="round" aria-label="Close settings" onClick={close}><X size={21} /></button></header>
     <h1>Settings</h1>

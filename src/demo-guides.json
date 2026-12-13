@@ -1,0 +1,98 @@
+{
+  "Stationary bike": {
+    "figure": "bike",
+    "start": "Start easy",
+    "finish": "Pedal smoothly",
+    "how": "Set the saddle so the knee stays slightly bent at the bottom of the stroke. Pedal at an easy pace with light resistance.",
+    "feel": "Warmth in your thighs and an easy rise in breathing.",
+    "focus": "Keep the hips level and pedal with even pressure through both shoes."
+  },
+  "Wall slides": {
+    "figure": "slide",
+    "start": "Elbows bent",
+    "finish": "Slide up",
+    "how": "Stand facing a wall. Rest your forearms on it and slowly slide them up, then back down. Stay within a comfortable shoulder range.",
+    "feel": "Gentle work along your ribs under the arms and around the shoulder blades.",
+    "focus": "Keep the lower ribs down while the shoulder blades rotate upward."
+  },
+  "Quiet steps": {
+    "figure": "steps",
+    "start": "Choose a foothold",
+    "finish": "Place the foot",
+    "how": "Use a short vertical line on large holds. Place each shoe on a broad foothold, transfer your weight and follow with your hands. Reverse the same moves to return to the floor.",
+    "feel": "Pressure under the forefoot and gentle work in your thighs and glutes.",
+    "focus": "Watch the foot until it lands. Aim for a single quiet placement with no readjustment."
+  },
+  "Link rehearsal": {
+    "figure": "link",
+    "start": "Start below the crux",
+    "finish": "Finish above it",
+    "how": "Pick a short upward sequence around the hardest move. Start one hold below it and finish on a secure hold just above. Make the approach easier if it gets in the way of practicing the crux.",
+    "feel": "Leg pressure and a brief increase in trunk tension as you connect the moves.",
+    "focus": "Decide where the next foot will land before committing to the hardest reach."
+  },
+  "Vertical repeats": {
+    "figure": "vertical",
+    "start": "Start low",
+    "finish": "Climb and reverse",
+    "how": "Choose a straight line on large holds. Climb up a few moves and reverse the same sequence. Keep a steady rhythm and step off between rounds.",
+    "feel": "Pressure through your feet and a building effort in your back and forearms. Keep enough control to reverse each move.",
+    "focus": "Keep the grip soft enough to breathe normally. Pick a shorter line if you start rushing down."
+  },
+  "Jug rests": {
+    "figure": "rest",
+    "start": "Stand tall",
+    "finish": "Relax one hand",
+    "how": "Stand on large footholds below a comfortable jug. Rest on one long arm and gently shake the free hand. Switch sides and step down to reset.",
+    "feel": "Weight settling onto your legs and the resting forearm gradually softening.",
+    "focus": "Relax the free hand and exhale slowly. Find the stance that lets your grip ease most."
+  },
+  "Controlled catches": {
+    "figure": "power",
+    "start": "Load the legs",
+    "finish": "Catch and settle",
+    "how": "Choose one upward move between two large holds. Lower your hips slightly, push through the feet, and catch the target with a soft elbow. Reset after each try.",
+    "feel": "A quick push from your legs, followed by your upper back and trunk slowing the catch.",
+    "focus": "Aim for the center of the target. End the set when the catch stops feeling precise."
+  },
+  "MoonBoard V4s": {
+    "figure": "moon",
+    "start": "Start on marked holds",
+    "finish": "Match the finish",
+    "how": "On the MoonBoard, filter for V4. Pick familiar upward problems with comfortable holds. Start on the marked holds and match the finish under control. Count one send per problem.",
+    "feel": "Your back and core keep your feet connected. Expect a gradual forearm pump. Stop for any focal pain in a finger.",
+    "focus": "Keep the volume moving. Switch problems after two misses. Skip painful grips and end the block if catches get sloppy."
+  },
+  "Dead bugs": {
+    "figure": "dead",
+    "start": "Knees over hips",
+    "finish": "Opposite arm and leg",
+    "how": "Lie on your back with arms up and knees bent over the hips. Slowly extend one leg and the opposite arm. Return and alternate sides.",
+    "feel": "A gentle brace around the abdomen as the limbs move away from your trunk.",
+    "focus": "Exhale as you extend. Shorten the reach if your lower back starts to lift."
+  },
+  "Heel taps": {
+    "figure": "tap",
+    "start": "Knees over hips",
+    "finish": "Tap one heel",
+    "how": "Lie on your back with knees bent to a right angle. Lower one heel until it lightly taps the floor. Return to the starting position and alternate.",
+    "feel": "Steady tension in your lower abdomen, with little effort from your neck.",
+    "focus": "Keep the pelvis still as the heel descends. Make the tap quiet."
+  },
+  "Tendon glides": {
+    "figure": "glide",
+    "start": "Fingers straight",
+    "finish": "Loose hook",
+    "how": "Rest your forearm with the wrist straight. Bend the middle and end joints into a loose hook, keeping the large knuckles straight. Slowly open again. Move all fingers together without squeezing.",
+    "feel": "Easy movement along the palm side of your fingers. Stop for pain, catching or increasing stiffness.",
+    "focus": "Use only the range that feels comfortable. Let the fingers move under their own power, without pushing them with the other hand."
+  },
+  "Pen rolls": {
+    "figure": "pen",
+    "start": "At fingertips",
+    "finish": "Roll toward palm",
+    "how": "Rest your forearm palm up. Lay a lightweight pen across your fingers. Slowly curl your fingers to roll it toward the palm, then let it roll back toward the fingertips.",
+    "feel": "Gentle movement through the finger joints with no pressure or pain at the pulley.",
+    "focus": "Let the pen stay loose. Avoid pinching it with the thumb. Stop if you have to squeeze or a finger hurts."
+  }
+}

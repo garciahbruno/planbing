@@ -1,54 +1,100 @@
-import { monday, todayKey, type Plan, type Session } from './model.ts'
+import { monday, todayKey, type Plan, type Session, type Step } from './model.ts'
+import guides from './demo-guides.json' with { type: 'json' }
 
-const footwork = {
-  title: 'Footwork drills', kind: 'Technique', minutes: 55, effort: 4,
-  groups: [
-    {
-      name: 'Warm-up', steps: [
-        { name: 'Easy traversing', dose: '5 min' },
-        { name: 'Shoulder circles', dose: '2 sets · 10 reps' },
-        { name: 'Easy boulders', dose: '3 climbs' }
-      ]
-    },
-    {
-      name: 'Main set', steps: [
-        { name: 'Silent feet', dose: '4 climbs · Place each foot quietly' },
-        { name: 'Hover drill', dose: '3 climbs · Pause before each step' },
-        { name: 'Downclimbing', dose: '3 easy climbs' }
-      ]
-    },
-    {
-      name: 'Cool-down', steps: [
-        { name: 'Easy movement', dose: '5 min' }
-      ]
+// An illustrative four-week block. No journal records or fixed start date are bundled.
+function sampleWeek(i: number): Plan['weeks'][number] {
+  const easy = i === 3
+  const goal = i + 3
+  const phase = easy ? 'Deload' : 'Training'
+
+  function climb(offset: number, title: string, objective: NonNullable<Session['objective']>, first: Step, second: Step): Session {
+    const warmup = 15, breakMinutes = 5, cooldown = 10
+    const minutes = [first, second].reduce((sum, step) => sum + (step.minutes ?? 0), warmup + breakMinutes + cooldown)
+    return {
+      offset, title, kind: objective.venue, objective, effort: objective.overall + 1,
+      timing: { phase, breakMinutes, cooldown }, minutes,
+      groups: [{ name: 'Main work', steps: [first, second] }]
     }
-  ]
-}
-const strength = {
-  title: 'Core & stability', kind: 'Strength', minutes: 35, effort: 5,
-  groups: [
-    { name: 'Warm-up', steps: [{ name: 'Easy walk', dose: '5 min' }, { name: 'Arm circles', dose: '10 each way' }] },
-    { name: 'Main set', steps: [{ name: 'Dead bugs', dose: '3 sets · 8 per side' }, { name: 'Bird dogs', dose: '3 sets · 6 per side' }, { name: 'Side planks', dose: '2 sets · 20 sec per side' }] },
-    { name: 'Cool-down', steps: [{ name: 'Gentle mobility', dose: '5 min' }] }
-  ]
-}
-const flow = {
-  title: 'Movement & flow', kind: 'Technique', minutes: 45, effort: 4,
-  groups: [
-    { name: 'Warm-up', steps: [{ name: 'Easy traversing', dose: '5 min' }, { name: 'Easy boulders', dose: '3 climbs' }] },
-    { name: 'Main set', steps: [{ name: 'Route reading', dose: 'Preview 3 climbs' }, { name: 'Smooth repeats', dose: 'Climb each twice' }, { name: 'Quiet feet', dose: '3 easy climbs' }] },
-    { name: 'Cool-down', steps: [{ name: 'Easy movement', dose: '5 min' }] }
-  ]
+  }
+
+  const power = climb(1, easy ? 'Precision' : 'Power', {
+    venue: 'Spray wall', style: 'Accurate catches', overall: easy ? 4 : 6,
+    aim: 'Choose short upward problems with big holds. Use your legs to reach each target and settle before moving again.',
+    finish: 'End while you can still land each hand in the center of its hold.'
+  }, {
+    name: 'Quiet steps', dose: easy ? '2 easy climbs' : '4 easy climbs', minutes: easy ? 10 : 15
+  }, {
+    name: 'Controlled catches', dose: (easy ? 3 : 5) + ' sets of 2 · Rest 3 min', minutes: easy ? 15 : 25,
+    target: 'Choose a reach you can catch without swinging off.'
+  })
+
+  const capacity = climb(3, 'Capacity', {
+    venue: 'Gym climbing', style: 'Easy endurance', overall: easy ? 3 : 5,
+    aim: 'Climb familiar vertical lines with comfortable holds. Keep moving at a pace that lets you breathe easily.',
+    finish: 'Stop when your forearms no longer relax between climbs.'
+  }, {
+    name: 'Vertical repeats', dose: (easy ? 2 : 4) + ' × 2 min · Rest 3 min', minutes: easy ? 10 : 20
+  }, {
+    name: 'Jug rests', dose: (easy ? 2 : 4) + ' × 1 min · Rest 2 min', minutes: easy ? 10 : 15
+  })
+
+  const gym: Session = {
+    offset: 4, title: 'Core strength', kind: 'Gym', minutes: easy ? 20 : 30, effort: easy ? 3 : 5,
+    groups: [
+      { name: 'Warm-up', minutes: 5, steps: [{ name: 'Stationary bike', dose: '5 min' }] },
+      { name: 'Main work', steps: [
+        { name: 'Dead bugs', dose: (easy ? 2 : 3) + ' × 6 per side · Rest 1 min' },
+        { name: 'Heel taps', dose: (easy ? 2 : 3) + ' × 8 per side · Rest 1 min' }
+      ] }
+    ]
+  }
+
+  const volume = easy ? climb(6, 'Technique', {
+    venue: 'Gym climbing', style: 'Foot placement', overall: 3,
+    aim: 'Choose easy vertical climbs with large footholds. Watch each foot until it settles.',
+    finish: 'Finish feeling fresh enough to repeat every move.'
+  }, {
+    name: 'Quiet steps', dose: '3 easy climbs', minutes: 10
+  }, {
+    name: 'Vertical repeats', dose: '2 × 2 min · Rest 3 min', minutes: 10
+  }) : climb(6, 'Volume', {
+    venue: 'MoonBoard', style: 'V4 volume', overall: 6,
+    aim: 'Choose familiar V4s on comfortable holds. Count different problems and rest between clean sends.',
+    finish: 'Move on after two misses. Finish when your catches lose precision.'
+  }, {
+    name: 'Link rehearsal', dose: '4 easy sequences · Rest 2 min', minutes: 15
+  }, {
+    name: 'MoonBoard V4s', dose: goal + ' V4 sends · Rest 3–4 min', minutes: 30,
+    sendGoal: goal, target: 'Pick a grade you can repeat comfortably. Stop if your fingers hurt.'
+  })
+
+  return {
+    cycle: 1, title: easy ? 'Easy movement' : 'Repeatable climbing',
+    gate: easy ? 'Keep every climb comfortable.' : 'Finish while your movement is still controlled.',
+    days: [power, capacity, gym, volume]
+  }
 }
 
 export function sample(start = monday(todayKey())): Plan {
   return {
-    start,
-    cycles: [{ name: 'Movement', about: 'Practice foot placement and balance.', advance: 'Adjust each session to suit you.' }],
-    weeks: Array.from({ length: 4 }, (_, i) => {
-      const sessions = [strength, flow, footwork]
-      const days: Session[] = [0, 2, 5].map((offset, j) => ({ ...sessions[(j + i) % sessions.length], offset }))
-      return { cycle: 0, title: 'Movement practice', gate: '', days }
-    })
+    start, guides,
+    cycles: [{
+      name: 'Movement', about: 'Practice accurate catches and steady climbing.',
+      advance: 'Adjust the grade and volume for your experience.'
+    }],
+    climbingWarmup: {
+      name: 'Warm-up', minutes: 15, steps: [
+        { name: 'Stationary bike', dose: '5 min' },
+        { name: 'Wall slides', dose: '2 × 8 reps' },
+        { name: 'Quiet steps', dose: '2 easy climbs' }
+      ]
+    },
+    pulleyRehab: {
+      name: 'Finger mobility', minutes: 5, steps: [
+        { name: 'Tendon glides', dose: 'Comfortable range only' },
+        { name: 'Pen rolls', dose: 'Light pen · No squeezing' }
+      ]
+    },
+    weeks: Array.from({ length: 4 }, (_, i) => sampleWeek(i))
   }
 }

@@ -50,7 +50,12 @@ export function accountStorage(): StoragePort {
       const res = await fetch('/api/journal', { cache: 'no-store' })
       if (!res.ok) throw new Error('Could not load your journal. Sign in again and retry.')
       const entries: Entries = {}
-      for (const { id, data, version } of await res.json()) {
+      const rows: unknown = await res.json()
+      if (!Array.isArray(rows)) throw new Error('Could not read journal records.')
+      for (const { id, data, version } of rows) {
+        if (typeof id !== 'string' || !Number.isSafeInteger(version) || version < 1) {
+          throw new Error('Unexpected journal record.')
+        }
         assertEntry(id, data)
         entries[id] = data
         versions.set(id, version)
@@ -66,7 +71,12 @@ export function accountStorage(): StoragePort {
       })
       if (res.status === 409) throw new Error('Changed on another device. Reload before editing again.')
       if (!res.ok) throw new Error('Could not save. Please check your connection and retry.')
-      versions.set(id, (await res.json()).version)
+      const result = await res.json()
+      if (!result || typeof result !== 'object' || !('version' in result) ||
+        typeof result.version !== 'number' || !Number.isSafeInteger(result.version) || result.version < 1) {
+        throw new Error('Could not confirm your changes. Reload and check the entry.')
+      }
+      versions.set(id, result.version)
     }
   }
 }
